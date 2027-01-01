@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { assetPaths } from "../generated/gameData";
 import { clearSessionCookie, createSessionCookie, hasValidSession, isConfigured, isLoginKeyValid, type AuthSecrets } from "./auth";
 import type { GameSave } from "./gameSave";
-import { backupsPage, loginPage } from "./pages";
+import { backupsPage, loginPage, passwordPage } from "./pages";
 
 export { GameSave } from "./gameSave";
 
@@ -66,6 +66,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (pathname === "/robots.txt") {
     return new Response("User-agent: *\nDisallow: /\n");
+  }
+
+  // Public on purpose: it only computes values in the browser, and nothing changes until they are pasted in Cloudflare.
+  if (pathname === "/contrasenya" && request.method === "GET") {
+    return html(passwordPage());
   }
 
   const authenticated = hasValidSession(env, request.headers.get("cookie"));

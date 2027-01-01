@@ -1,4 +1,24 @@
 const KEY_ITERATIONS = 600_000;
+const MIN_PASSWORD_LENGTH = 12;
+
+/** Turns email + password into the login key inside the browser. Must match deriveAuthHash() in setPassword.cjs. */
+const DERIVE_KEY_SCRIPT = `async function deriveKey(email, password) {
+    var encoder = new TextEncoder();
+    var material = await crypto.subtle.importKey("raw", encoder.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+    var bits = await crypto.subtle.deriveBits({
+      name: "PBKDF2", hash: "SHA-256", iterations: ${KEY_ITERATIONS},
+      salt: encoder.encode("mcity-web:" + email.trim().toLowerCase())
+    }, material, 256);
+    return Array.from(new Uint8Array(bits), function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+  }`;
+
+const FORM_STYLE = `
+  body { display: grid; place-items: center; }
+  .panel { --width: 24rem; }
+  label { display: block; font-weight: 700; margin-top: 1rem; }
+  input { font: inherit; width: 100%; min-height: 44px; padding: .5rem .75rem; margin-top: .25rem; border: 1px solid #7f9bb3; border-radius: 6px; }
+  form button { width: 100%; margin-top: 1.5rem; }
+`;
 
 const BASE_STYLE = `
   :root { color-scheme: light; --ink: #17324d; --muted: #55708a; --line: #c5d9e8; --accent: #1d6fb8; --danger: #b3261e; }
@@ -36,17 +56,11 @@ function page(title: string, style: string, body: string): string {
 export function loginPage(configured: boolean): string {
   if (!configured) {
     return page("Millionaire City", "body { display: grid; place-items: center; } .panel { --width: 24rem; }", `
-<main class="panel"><h1>Millionaire City</h1><p>Encara no s'ha definit cap contrasenya en aquest servidor.</p></main>`);
+<main class="panel"><h1>Millionaire City</h1><p>Encara no s'ha definit cap contrasenya.</p><p><a href="/contrasenya">Prepara la contrasenya</a></p></main>`);
   }
   return page(
     "Entra · Millionaire City",
-    `
-  body { display: grid; place-items: center; }
-  .panel { --width: 24rem; }
-  label { display: block; font-weight: 700; margin-top: 1rem; }
-  input { font: inherit; width: 100%; min-height: 44px; padding: .5rem .75rem; margin-top: .25rem; border: 1px solid #7f9bb3; border-radius: 6px; }
-  form button { width: 100%; margin-top: 1.5rem; }
-`,
+    FORM_STYLE,
     `
 <main class="panel">
   <h1>Millionaire City</h1>
@@ -66,16 +80,7 @@ export function loginPage(configured: boolean): string {
   var button = form.querySelector("button");
   function show(text, isError) { message.textContent = text; message.className = "message" + (isError ? " error" : ""); }
 
-  async function deriveKey(email, password) {
-    var encoder = new TextEncoder();
-    var material = await crypto.subtle.importKey("raw", encoder.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
-    var bits = await crypto.subtle.deriveBits({
-      name: "PBKDF2", hash: "SHA-256", iterations: ${KEY_ITERATIONS},
-      salt: encoder.encode("mcity-web:" + email.trim().toLowerCase())
-    }, material, 256);
-    return Array.from(new Uint8Array(bits), function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
-  }
-
+  ${DERIVE_KEY_SCRIPT}
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
     button.disabled = true;
@@ -98,6 +103,90 @@ export function loginPage(configured: boolean): string {
       show("No s'ha pogut connectar. Comprova la connexió i torna-ho a provar.", true);
     }
     button.disabled = false;
+  });
+})();
+</script>`
+  );
+}
+
+/**
+ * Prepares the two values that set the password, so that no terminal is needed.
+ * Everything is computed in the browser: the page sends nothing and changes nothing by itself.
+ */
+export function passwordPage(): string {
+  return page(
+    "Prepara la contrasenya · Millionaire City",
+    `${FORM_STYLE}
+  body { padding: 2rem 0; }
+  .panel { --width: 34rem; }
+  #result { margin-top: 2rem; }
+  #result li { margin-bottom: 1.25rem; }
+  code { overflow-wrap: anywhere; }
+`,
+    `
+<main class="panel">
+  <h1>Prepara la contrasenya</h1>
+  <p>El correu i la contrasenya no surten d'aquest navegador. Aquesta pàgina només calcula dos codis, que després enganxes a Cloudflare.</p>
+  <form id="prepare">
+    <label for="email">Correu</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Contrasenya (mínim ${MIN_PASSWORD_LENGTH} caràcters)</label>
+    <input id="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD_LENGTH}" required>
+    <label for="repeated">Repeteix la contrasenya</label>
+    <input id="repeated" type="password" autocomplete="new-password" required>
+    <button type="submit">Calcula els codis</button>
+    <p class="message" id="message" role="status"></p>
+  </form>
+  <section id="result" hidden>
+    <h2>Enganxa'ls a Cloudflare</h2>
+    <p>Obre el projecte millionaire-city, Settings, Variables and Secrets, Add. Afegeix-ne dos de tipus Secret i prem Deploy.</p>
+    <ol>
+      <li>Nom: <code>AUTH_HASH</code><br><button type="button" class="quiet" data-copy="AUTH_HASH">Copia el valor d'AUTH_HASH</button></li>
+      <li>Nom: <code>SESSION_SECRET</code><br><button type="button" class="quiet" data-copy="SESSION_SECRET">Copia el valor de SESSION_SECRET</button></li>
+    </ol>
+    <p>No enviïs aquests codis a ningú. Quan acabis, <a href="/login">entra al joc</a>.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var form = document.getElementById("prepare");
+  var message = document.getElementById("message");
+  var result = document.getElementById("result");
+  var button = form.querySelector("button");
+  var values = {};
+  function show(text, isError) { message.textContent = text; message.className = "message" + (isError ? " error" : ""); }
+  function hex(bytes) { return Array.from(new Uint8Array(bytes), function (byte) { return byte.toString(16).padStart(2, "0"); }).join(""); }
+
+  ${DERIVE_KEY_SCRIPT}
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    result.hidden = true;
+    values = {};
+    if (form.password.value !== form.repeated.value) { show("Les contrasenyes no coincideixen.", true); return; }
+    button.disabled = true;
+    show("Calculant…", false);
+    try {
+      var key = await deriveKey(form.email.value, form.password.value);
+      values.AUTH_HASH = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)));
+      values.SESSION_SECRET = hex(crypto.getRandomValues(new Uint8Array(32)));
+      result.hidden = false;
+      show("Codis preparats.", false);
+    } catch (error) {
+      show("No s'han pogut calcular. Prova-ho amb un altre navegador.", true);
+    }
+    button.disabled = false;
+  });
+
+  result.addEventListener("click", async function (event) {
+    var name = event.target.getAttribute("data-copy");
+    if (!name) { return; }
+    try {
+      await navigator.clipboard.writeText(values[name]);
+      show("Copiat: " + name, false);
+    } catch (error) {
+      show("No s'ha pogut copiar. Dona permís al navegador i torna-ho a provar.", true);
+    }
   });
 })();
 </script>`

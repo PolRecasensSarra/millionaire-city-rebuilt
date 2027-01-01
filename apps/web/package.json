@@ -10,7 +10,8 @@
     "export-save": "node scripts/exportSave.cjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "deploy": "npm run typecheck && npm run test && npm run assets && wrangler deploy"
+    "deploy": "npm run typecheck && npm run test && npm run assets && wrangler deploy",
+    "cloud-build": "bash scripts/cloudBuild.sh"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250901.0",
