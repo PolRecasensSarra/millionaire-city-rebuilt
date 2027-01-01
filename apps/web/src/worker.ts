@@ -44,7 +44,8 @@ export default {
     const headers = new Headers(response.headers);
     headers.set("x-content-type-options", "nosniff");
     headers.set("x-robots-tag", "noindex, nofollow");
-    headers.set("referrer-policy", "no-referrer");
+    // Not "no-referrer": with it the browser hides the origin of the sign-out form and the check in route() refuses it.
+    headers.set("referrer-policy", "same-origin");
     if (!headers.has("cache-control")) {
       headers.set("cache-control", "no-store");
     }
