@@ -30,6 +30,8 @@ const CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
   "connect-src 'self' data: blob:",
+  // Ruffle keeps the game running in a hidden tab from a worker it creates as a blob.
+  "worker-src 'self' blob:",
   "object-src 'self'",
   "base-uri 'none'",
   "form-action 'self'",
