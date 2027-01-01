@@ -1,0 +1,286 @@
+const KEY_ITERATIONS = 600_000;
+
+const BASE_STYLE = `
+  :root { color-scheme: light; --ink: #17324d; --muted: #55708a; --line: #c5d9e8; --accent: #1d6fb8; --danger: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 16px/1.5 Arial, Helvetica, sans-serif; color: var(--ink);
+    background: linear-gradient(#86d6ef, #e9f6fb 340px, #f4f1e9); }
+  h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  p { margin: 0 0 1rem; }
+  a { color: var(--accent); }
+  .panel { background: #fff; border-radius: 10px; padding: 1.75rem; margin: 0 auto; width: min(100% - 2rem, var(--width)); }
+  button { font: inherit; font-weight: 700; min-height: 44px; padding: .5rem 1rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+  button.quiet { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .55; cursor: default; }
+  :focus-visible { outline: 3px solid #f2a900; outline-offset: 2px; }
+  .message { min-height: 1.5rem; margin: 1rem 0 0; }
+  .message.error { color: var(--danger); }
+`;
+
+function page(title: string, style: string, body: string): string {
+  return `<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>${title}</title>
+<style>${BASE_STYLE}${style}</style>
+</head>
+<body>${body}</body>
+</html>`;
+}
+
+export function loginPage(configured: boolean): string {
+  if (!configured) {
+    return page("Millionaire City", "body { display: grid; place-items: center; } .panel { --width: 24rem; }", `
+<main class="panel"><h1>Millionaire City</h1><p>Encara no s'ha definit cap contrasenya en aquest servidor.</p></main>`);
+  }
+  return page(
+    "Entra · Millionaire City",
+    `
+  body { display: grid; place-items: center; }
+  .panel { --width: 24rem; }
+  label { display: block; font-weight: 700; margin-top: 1rem; }
+  input { font: inherit; width: 100%; min-height: 44px; padding: .5rem .75rem; margin-top: .25rem; border: 1px solid #7f9bb3; border-radius: 6px; }
+  form button { width: 100%; margin-top: 1.5rem; }
+`,
+    `
+<main class="panel">
+  <h1>Millionaire City</h1>
+  <form id="login">
+    <label for="email">Correu</label>
+    <input id="email" type="email" autocomplete="username" required autofocus>
+    <label for="password">Contrasenya</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit">Entra a la ciutat</button>
+    <p class="message" id="message" role="status"></p>
+  </form>
+</main>
+<script>
+(function () {
+  var form = document.getElementById("login");
+  var message = document.getElementById("message");
+  var button = form.querySelector("button");
+  function show(text, isError) { message.textContent = text; message.className = "message" + (isError ? " error" : ""); }
+
+  async function deriveKey(email, password) {
+    var encoder = new TextEncoder();
+    var material = await crypto.subtle.importKey("raw", encoder.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+    var bits = await crypto.subtle.deriveBits({
+      name: "PBKDF2", hash: "SHA-256", iterations: ${KEY_ITERATIONS},
+      salt: encoder.encode("mcity-web:" + email.trim().toLowerCase())
+    }, material, 256);
+    return Array.from(new Uint8Array(bits), function (byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+  }
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    button.disabled = true;
+    show("Comprovant…", false);
+    try {
+      var key = await deriveKey(form.email.value, form.password.value);
+      var response = await fetch("/login", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: key })
+      });
+      if (response.ok) { location.href = "/launcher"; return; }
+      var result = await response.json().catch(function () { return {}; });
+      if (response.status === 429) {
+        show("Massa intents. Torna-ho a provar d'aquí a " + Math.ceil((result.retryAfter || 60) / 60) + " minuts.", true);
+      } else if (response.status === 401) {
+        show("El correu o la contrasenya no són correctes.", true);
+      } else {
+        show("El servidor no respon bé. Torna-ho a provar.", true);
+      }
+    } catch (error) {
+      show("No s'ha pogut connectar. Comprova la connexió i torna-ho a provar.", true);
+    }
+    button.disabled = false;
+  });
+})();
+</script>`
+  );
+}
+
+export function backupsPage(): string {
+  return page(
+    "Còpies de seguretat · Millionaire City",
+    `
+  body { padding: 2rem 0; }
+  .panel { --width: 52rem; }
+  .current { font-size: 1.1rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; }
+  td .actions { flex-wrap: nowrap; justify-content: flex-end; }
+  .muted { color: var(--muted); }
+`,
+    `
+<main class="panel">
+  <p><a href="/launcher">Torna al joc</a></p>
+  <h1>Còpies de seguretat</h1>
+  <p class="current" id="current">Carregant la partida…</p>
+  <div class="actions">
+    <button id="download" type="button">Baixa la partida</button>
+    <button id="create" type="button" class="quiet">Fes una còpia ara</button>
+    <button id="import" type="button" class="quiet">Carrega una partida…</button>
+    <input id="file" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="message" id="message" role="status"></p>
+  <h2>Còpies guardades</h2>
+  <p class="muted">Cada dia que jugues se'n fa una automàticament. Es guarden les 30 diàries més recents i les 20 últimes de la resta.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Data</th><th>Motiu</th><th class="number">Diners</th><th class="number">Edificis</th><th></th></tr></thead>
+    <tbody id="backups"></tbody>
+  </table></div>
+</main>
+<script>
+(function () {
+  var REASONS = { daily: "Diària", manual: "Feta per tu", "before-import": "Abans de carregar una partida", "before-restore": "Abans de recuperar una còpia" };
+  var message = document.getElementById("message");
+  var file = document.getElementById("file");
+  function byId(id) { return document.getElementById(id); }
+  function number(value) { return Number(value || 0).toLocaleString("ca-ES"); }
+  function show(text, isError) { message.textContent = text; message.className = "message" + (isError ? " error" : ""); }
+
+  async function call(path, options) {
+    var response = await fetch(path, options);
+    if (response.status === 401) { location.href = "/login"; throw new Error("Cal tornar a entrar."); }
+    var result = await response.json();
+    if (!response.ok) { throw new Error(result.error || "No s'ha pogut completar."); }
+    return result;
+  }
+  async function run(task, done) {
+    try { await task(); await load(); show(done, false); } catch (error) { show(error.message, true); }
+  }
+  function cell(row, text, className) {
+    var element = row.insertCell();
+    element.textContent = text;
+    if (className) { element.className = className; }
+    return element;
+  }
+
+  async function load() {
+    var result = await call("/web/backups");
+    var current = result.current;
+    byId("current").textContent = current.cityName + " · nivell " + current.level + " · " + number(current.money) + " $ · " + number(current.buildings) + " edificis";
+    var body = byId("backups");
+    body.replaceChildren();
+    if (result.backups.length === 0) {
+      cell(body.insertRow(), "Encara no hi ha cap còpia. La primera es farà quan obris el joc.", "muted").colSpan = 5;
+    }
+    result.backups.forEach(function (backup) {
+      var row = body.insertRow();
+      var date = new Date(backup.createdAt).toLocaleString("ca-ES", { dateStyle: "medium", timeStyle: "short" });
+      cell(row, date);
+      cell(row, REASONS[backup.reason] || "Automàtica");
+      cell(row, number(backup.money), "number");
+      cell(row, number(backup.buildings), "number");
+      var actions = document.createElement("div");
+      actions.className = "actions";
+      var link = document.createElement("a");
+      link.href = "/web/backups/download?id=" + backup.id;
+      link.textContent = "Baixa";
+      link.style.alignSelf = "center";
+      var restore = document.createElement("button");
+      restore.type = "button";
+      restore.className = "quiet";
+      restore.textContent = "Recupera";
+      restore.setAttribute("aria-label", "Recupera la còpia del " + date);
+      restore.addEventListener("click", function () {
+        if (!confirm("Vols tornar a la còpia del " + date + "? La partida actual es guardarà com a còpia.")) { return; }
+        run(function () {
+          return call("/web/backups/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: backup.id }) });
+        }, "Còpia recuperada.");
+      });
+      actions.append(link, restore);
+      row.insertCell().append(actions);
+    });
+  }
+
+  byId("download").addEventListener("click", function () { location.href = "/web/backups/download"; });
+  byId("create").addEventListener("click", function () {
+    run(function () { return call("/web/backups", { method: "POST" }); }, "Còpia feta.");
+  });
+  byId("import").addEventListener("click", function () { file.click(); });
+  file.addEventListener("change", async function () {
+    var chosen = file.files[0];
+    file.value = "";
+    if (!chosen || !confirm("Vols substituir la partida actual per " + chosen.name + "? L'actual es guardarà com a còpia.")) { return; }
+    var text = await chosen.text();
+    run(function () { return call("/web/backups/import", { method: "POST", body: text }); }, "Partida carregada.");
+  });
+  load().catch(function (error) { show(error.message, true); });
+})();
+</script>`
+  );
+}
+
+const LAUNCHER_HEAD = `
+<meta name="robots" content="noindex, nofollow">
+<style>
+  ruffle-object { display: block !important; width: 760px !important; height: 600px !important; }
+  #web_bar { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; max-width: 760px; margin: 0 auto; padding: 6px 0; font: 13px Arial, Helvetica, sans-serif; }
+  #web_bar a, #web_bar button { background: none; border: 0; padding: 6px 0; margin: 0; font: inherit; color: #17324d; text-decoration: underline; cursor: pointer; }
+  #web_bar form { margin: 0; }
+  #web_notice { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(23, 50, 77, .75); }
+  #web_notice[hidden] { display: none; }
+  #web_notice div { width: min(100% - 2rem, 26rem); padding: 1.5rem; border-radius: 10px; background: #fff; color: #17324d; font: 16px/1.5 Arial, Helvetica, sans-serif; }
+  #web_notice p { margin: 0 0 1rem; font-size: 16px; line-height: 1.5; }
+  #web_notice button { font: inherit; font-weight: 700; min-height: 44px; padding: .5rem 1rem; border: 0; border-radius: 6px; background: #1d6fb8; color: #fff; cursor: pointer; }
+</style>
+<script>
+  // The game client ignores failed saves, so the page watches them and stops play before progress is lost.
+  (function () {
+    var originalFetch = window.fetch;
+    var stopped = false;
+    function stop(text) {
+      if (stopped) { return; }
+      stopped = true;
+      document.getElementById("web_notice_text").textContent = text;
+      document.getElementById("web_notice").hidden = false;
+      document.getElementById("web_notice_reload").focus();
+    }
+    window.fetch = function (input, init) {
+      var url = new URL(typeof input === "string" ? input : input.url || String(input), location.href);
+      var request = originalFetch.apply(window, arguments);
+      if (!/^\\/p\\/[^/]+\\/Game$/.test(url.pathname)) { return request; }
+      return request.then(function (response) {
+        if (response.status === 409) {
+          stop("Has obert el joc en una altra pestanya o en un altre ordinador. Recarrega per continuar jugant aquí.");
+        } else if (response.status === 401) {
+          stop("La sessió ha caducat. Recarrega per tornar a entrar.");
+        } else if (!response.ok) {
+          stop("L'última acció no s'ha desat. Recarrega per continuar des de l'últim punt desat.");
+        }
+        return response;
+      }, function (error) {
+        stop("S'ha perdut la connexió i l'última acció no s'ha desat. Quan tornis a tenir internet, recarrega.");
+        throw error;
+      });
+    };
+    window.RufflePlayer = window.RufflePlayer || {};
+    window.RufflePlayer.config = {
+      autoplay: "on", unmuteOverlay: "hidden", letterbox: "on", logLevel: "error", allowScriptAccess: true, maxExecutionDuration: 60,
+      urlRewriteRules: [[/^https?:\\/\\/(?:graph|api)\\.facebook\\.com/, location.origin + "/fb"]]
+    };
+  })();
+</script>
+<script src="/ruffle/ruffle.js"></script>`;
+
+const LAUNCHER_BODY = `
+<div id="web_bar"><a href="/copies">Còpies de seguretat</a><form method="post" action="/logout"><button type="submit">Tanca la sessió</button></form></div>
+<div id="web_notice" role="alertdialog" aria-modal="true" aria-labelledby="web_notice_text" hidden><div>
+  <p id="web_notice_text"></p><button id="web_notice_reload" type="button" onclick="location.reload()">Recarrega</button>
+</div></div>`;
+
+/** Adds Ruffle, the save watcher and the account links to the stock launcher page. */
+export function addWebFeatures(launcherHtml: string): string {
+  return launcherHtml
+    .replace(/<head>/i, (tag) => tag + LAUNCHER_HEAD)
+    .replace(/<body[^>]*>/i, (tag) => tag + LAUNCHER_BODY);
+}

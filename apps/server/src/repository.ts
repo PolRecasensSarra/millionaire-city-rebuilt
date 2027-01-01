@@ -10,7 +10,8 @@ import type { JsonObject, LoginResponseData } from "@mcity/shared/dist/types.js"
 import type { SaveBundle } from "./saveDefaults.js";
 import { createFreshSaveBundle, normalizeCompletedTutorialUniverse, normalizeIncompleteTutorialUniverse } from "./saveDefaults.js";
 import { STARTER_COMPANY_VALUE } from "./saveDefaults/constants.js";
-import type { MCityDatabase, SessionRow, UserRow } from "./database.js";
+import type { SessionRow, UserRow } from "./database.js";
+import type { SaveDatabase } from "./schema.js";
 
 const SAVE_SCHEMA_VERSION = "8";
 const GAME_CONFIG_DEFAULTS_META_KEY = "game_config_defaults_version";
@@ -18,7 +19,7 @@ const GAME_CONFIG_DEFAULTS_VERSION = "1";
 const CASH_TO_COINS = 60000;
 
 export class SaveRepository {
-  constructor(private readonly database: MCityDatabase) {}
+  constructor(protected readonly database: SaveDatabase) {}
 
   ensureDefaultUser(): UserRow {
     const now = new Date().toISOString();

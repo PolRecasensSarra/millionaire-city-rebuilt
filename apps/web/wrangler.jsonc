@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "millionaire-city",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-01-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "generated/public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    // Every request goes through the login check first.
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "GAME", "class_name": "GameSave" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameSave"] }],
+  // The server code reads the archived XML rules from disk; here they are bundled.
+  "alias": {
+    "fs": "./src/fsShim.ts",
+    "@mcity/shared": "../../packages/shared/src/index.ts"
+  },
+  "define": { "__dirname": "\"/game/apps/server/src/module\"" },
+  "observability": { "enabled": true }
+}

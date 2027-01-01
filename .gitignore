@@ -61,3 +61,8 @@ Thumbs.db
 *.sqlite-shm
 *.sqlite-wal
 *.tsbuildinfo
+
+# Web edition: secrets and local Cloudflare state
+.dev.vars
+.wrangler/
+/apps/web/exports/
