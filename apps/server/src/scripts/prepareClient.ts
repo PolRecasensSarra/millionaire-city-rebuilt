@@ -73,6 +73,12 @@ const clientPatches: ClientPatch[] = [
     errorMessage: "Failed to patch PopupEmail in the private client SWF."
   },
   {
+    className: "com.dchoc.dollars.map.tools.Tool",
+    sourcePath: path.join(clientPatchSourcesDir, "scripts", "com", "dchoc", "dollars", "map", "tools", "Tool.as"),
+    note: "Tool patched so area rent collection and contract signing are always free, without a time limit or purchase popup.",
+    errorMessage: "Failed to patch Tool in the private client SWF."
+  },
+  {
     className: "com.dchoc.dollars.utils.metrics.CustomizerManager",
     sourcePath: path.join(
       clientPatchSourcesDir,
