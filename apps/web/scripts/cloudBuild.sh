@@ -16,7 +16,8 @@ if ! command -v java >/dev/null; then
   export PATH="$jre/bin:$PATH"
 fi
 
-[ -x node_modules/.bin/tsc ] || npm ci
+# Cloudflare installs from apps/web, which leaves out the other workspaces the build needs.
+npm ci --workspaces --include-workspace-root
 npm run prepare-client
 npm run build -w @mcity/shared
 npm run build -w @mcity/server
