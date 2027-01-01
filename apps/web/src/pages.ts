@@ -312,10 +312,30 @@ export function backupsPage(): string {
 const LAUNCHER_HEAD = `
 <meta name="robots" content="noindex, nofollow">
 <style>
-  ruffle-object { display: block !important; width: 760px !important; height: 600px !important; }
-  #web_bar { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; max-width: 760px; margin: 0 auto; padding: 6px 0; font: 13px Arial, Helvetica, sans-serif; }
-  #web_bar a, #web_bar button { background: none; border: 0; padding: 6px 0; margin: 0; font: inherit; color: #17324d; text-decoration: underline; cursor: pointer; }
-  #web_bar form { margin: 0; }
+  /* The stock page imitates the old Facebook one. Here the game fills the window and lays itself out to fit;
+     760x600 is the smallest size its toolbars were made for. These rules come before the stock ones, hence !important. */
+  html, body { height: 100% !important; margin: 0 !important; background: #fff !important; }
+  #wcrm_cbar, #tab-bar, #wcrm_footer, #footer, #page > #local_profile_settings { display: none !important; }
+  #page, #gameEmbed, #game_frame, object, ruffle-object {
+    display: block !important; width: 100% !important; height: 100% !important; min-width: 760px !important; min-height: 600px !important;
+    margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
+  #web_menu { position: fixed; top: 10px; right: 10px; z-index: 1000; color: #17324d; font: 15px/1.4 Arial, Helvetica, sans-serif; }
+  #web_menu summary { display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; border-radius: 8px; background: rgba(255, 255, 255, .75); cursor: pointer; list-style: none; }
+  #web_menu summary::-webkit-details-marker { display: none; }
+  #web_menu summary:hover, #web_menu[open] summary { background: #fff; }
+  #web_menu nav { margin-top: 6px; padding: 6px 0; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+  #web_menu form { margin: 0; }
+  #web_menu nav a, #web_menu nav button { display: block; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 11px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+  #web_menu nav a:hover, #web_menu nav button:hover { background: #e6f1f9; }
+  #web_menu :focus-visible { outline: 3px solid #f2a900; outline-offset: -3px; }
+  /* In a narrow window the corner is where the game shows the money and the close button of its shop. */
+  @media (max-width: 860px) { #web_menu { top: 112px; } }
+  #web_city { margin: auto !important; width: min(100% - 2rem, 48rem); padding: 1.25rem; border: 0; border-radius: 10px; color: #17324d; font: 15px/1.4 Arial, Helvetica, sans-serif; text-align: left; }
+  #web_city::backdrop { background: rgba(23, 50, 77, .5); }
+  #web_city header { display: flex; justify-content: space-between; align-items: center; }
+  #web_city h1 { margin: 0; color: inherit; font-size: 1.2rem; }
+  #web_city header button { min-height: 44px; padding: .5rem 1rem; border: 1px solid #1d6fb8; border-radius: 6px; background: #fff; color: #1d6fb8; font: inherit; font-weight: 700; cursor: pointer; }
+  #web_city summary { display: none; }
   #web_notice { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: rgba(23, 50, 77, .75); }
   #web_notice[hidden] { display: none; }
   #web_notice div { width: min(100% - 2rem, 26rem); padding: 1.5rem; border-radius: 10px; background: #fff; color: #17324d; font: 16px/1.5 Arial, Helvetica, sans-serif; }
@@ -362,12 +382,51 @@ const LAUNCHER_HEAD = `
 <script src="/ruffle/ruffle.js"></script>`;
 
 const LAUNCHER_BODY = `
-<div id="web_bar"><a href="/copies">Còpies de seguretat</a><form method="post" action="/logout"><button type="submit">Tanca la sessió</button></form></div>
+<details id="web_menu">
+  <summary aria-label="Menú" title="Menú"><svg width="18" height="14" aria-hidden="true"><path d="M0 1h18M0 7h18M0 13h18" stroke="currentColor" stroke-width="2"/></svg></summary>
+  <nav>
+    <a href="/copies">Còpies de seguretat</a>
+    <button type="button" id="web_city_open">Nom i diners de la ciutat</button>
+    <form method="post" action="/logout"><button type="submit">Tanca la sessió</button></form>
+  </nav>
+</details>
+<dialog id="web_city" aria-labelledby="web_city_title">
+  <header><h1 id="web_city_title">Nom i diners de la ciutat</h1><button type="button" id="web_city_close">Tanca</button></header>
+</dialog>
 <div id="web_notice" role="alertdialog" aria-modal="true" aria-labelledby="web_notice_text" hidden><div>
   <p id="web_notice_text"></p><button id="web_notice_reload" type="button" onclick="location.reload()">Recarrega</button>
-</div></div>`;
+</div></div>
+<script>
+  (function () {
+    var menu = document.getElementById("web_menu");
+    var city = document.getElementById("web_city");
+    // Captured first, because the game keeps the clicks it receives.
+    window.addEventListener("pointerdown", function (event) {
+      if (!menu.contains(event.target)) { menu.open = false; }
+    }, true);
+    menu.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { menu.open = false; menu.querySelector("summary").focus(); }
+    });
+    document.getElementById("web_city_open").addEventListener("click", function () {
+      // The stock page already has this panel, with its own buttons wired up.
+      var panel = document.getElementById("local_profile_settings");
+      panel.open = true;
+      city.append(panel);
+      menu.open = false;
+      city.showModal();
+      loadLocalResources();
+      // Ruffle never delivers the game's "ready" call, and without it the stock page keeps these changes from the game.
+      var game = getMovie("flash");
+      if (game && typeof game.externalTaskResponse === "function") {
+        FLASH_READY = true;
+        sendDelayedTaskToFlash();
+      }
+    });
+    document.getElementById("web_city_close").addEventListener("click", function () { city.close(); });
+  })();
+</script>`;
 
-/** Adds Ruffle, the save watcher and the account links to the stock launcher page. */
+/** Adds Ruffle and the save watcher to the stock launcher page, and leaves only the game and a small menu on screen. */
 export function addWebFeatures(launcherHtml: string): string {
   return launcherHtml
     .replace(/<head>/i, (tag) => tag + LAUNCHER_HEAD)
