@@ -358,6 +358,30 @@ const LAUNCHER_HEAD = `
       urlRewriteRules: [[/^https?:\\/\\/(?:graph|api)\\.facebook\\.com/, location.origin + "/fb"]]
     };
   })();
+  // Browsers put hidden tabs to sleep or unload them to save memory. Holding a lock prevents the first and sound prevents
+  // both, so the page plays a tone nobody can hear while it is hidden. A tab limit forced by the browser still wins.
+  (function () {
+    var context;
+    if (navigator.locks) { navigator.locks.request("mcity-awake", { mode: "shared" }, function () { return new Promise(function () {}); }); }
+    function update() {
+      if (context) { context[document.hidden ? "resume" : "suspend"]().catch(function () {}); }
+    }
+    // Browsers only allow sound after the first click or key press.
+    function start() {
+      if (context || !window.AudioContext) { return; }
+      context = new AudioContext();
+      var volume = context.createGain();
+      var tone = context.createOscillator();
+      volume.gain.value = 0.001; // -60 dB; Chromium takes anything under about -72 dB for silence.
+      tone.frequency.value = 30;
+      tone.connect(volume).connect(context.destination);
+      tone.start();
+      update();
+    }
+    document.addEventListener("pointerdown", start, true);
+    document.addEventListener("keydown", start, true);
+    document.addEventListener("visibilitychange", update);
+  })();
 </script>
 <script src="/ruffle/ruffle.js"></script>`;
 
