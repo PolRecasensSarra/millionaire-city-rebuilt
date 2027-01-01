@@ -139,7 +139,7 @@ export function passwordPage(): string {
   </form>
   <section id="result" hidden>
     <h2>Enganxa'ls a Cloudflare</h2>
-    <p>Obre el projecte millionaire-city, Settings, Variables and Secrets, Add. Afegeix-ne dos de tipus Secret i prem Deploy.</p>
+    <p>Obre el projecte millionaire-city-rebuilt i ves a Configuración, Variables y secretos (Settings, Variables and Secrets). Afegeix-ne dos de tipus Secret i prem Deploy (Implementar).</p>
     <ol>
       <li>Nom: <code>AUTH_HASH</code><br><button type="button" class="quiet" data-copy="AUTH_HASH">Copia el valor d'AUTH_HASH</button></li>
       <li>Nom: <code>SESSION_SECRET</code><br><button type="button" class="quiet" data-copy="SESSION_SECRET">Copia el valor de SESSION_SECRET</button></li>
