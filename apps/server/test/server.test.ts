@@ -5193,6 +5193,28 @@ describe("Millionaire City server", () => {
     );
   });
 
+  test("client area tools collect and sign contracts without a time limit or purchase popup", () => {
+    const patchSource = fs
+      .readFileSync(
+        path.join(
+          getServerConfig().workspaceRoot,
+          "client-patch-sources",
+          "scripts",
+          "com",
+          "dchoc",
+          "dollars",
+          "map",
+          "tools",
+          "Tool.as"
+        ),
+        "utf8"
+      )
+      .replace(/\r\n/g, "\n");
+
+    expect(patchSource).toContain("this.areaMove(param1);\n         this.areaApplyService(param1);");
+    expect(patchSource).not.toContain("servicesIsAvailable");
+  });
+
   test("saves local profile name and picture settings", async () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mcity-local-profile-"));
     const config = {
