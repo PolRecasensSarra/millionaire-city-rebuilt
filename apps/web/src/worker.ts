@@ -37,6 +37,9 @@ const CONTENT_SECURITY_POLICY = [
   "form-action 'self'",
   "frame-ancestors 'self'"
 ].join("; ");
+// Ruffle builds a function from text for every call from the game to the page. Without this the calls are lost, and the
+// game stays paused forever waiting for the answer to a gold purchase.
+const GAME_CONTENT_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace("script-src", "script-src 'unsafe-eval'");
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -50,7 +53,8 @@ export default {
       headers.set("cache-control", "no-store");
     }
     if (headers.get("content-type")?.startsWith("text/html")) {
-      headers.set("content-security-policy", CONTENT_SECURITY_POLICY);
+      const isGame = new URL(request.url).pathname === "/launcher";
+      headers.set("content-security-policy", isGame ? GAME_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
     }
     return new Response(response.body, { status: response.status, headers });
   }

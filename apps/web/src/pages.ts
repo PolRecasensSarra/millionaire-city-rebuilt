@@ -439,12 +439,6 @@ const LAUNCHER_BODY = `
       menu.open = false;
       city.showModal();
       loadLocalResources();
-      // Ruffle never delivers the game's "ready" call, and without it the stock page keeps these changes from the game.
-      var game = getMovie("flash");
-      if (game && typeof game.externalTaskResponse === "function") {
-        FLASH_READY = true;
-        sendDelayedTaskToFlash();
-      }
     });
     document.getElementById("web_city_close").addEventListener("click", function () { city.close(); });
   })();
