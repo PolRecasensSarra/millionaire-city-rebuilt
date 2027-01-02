@@ -61,6 +61,8 @@ const COLLECTIBLES_BY_CONTRACT_GROUP = groupCollectiblesByContractGroup(COLLECTI
 const COLLECTIBLE_UNLOCK_LEVEL = loadCollectibleUnlockLevel(SETTINGS_PATH);
 const LEVEL_XP_THRESHOLDS = loadLevelXpThresholds(XP_TABLE_PATH);
 const HOUSE_COLLECTIBLE_DROP_DIVISOR = 8;
+// Collecting rent no longer drops collectibles. Owned, pending and bought pieces keep working.
+const HOUSE_RENT_COLLECTIBLE_DROPS_ENABLED: boolean = false;
 
 export function normalizeCollectiblesDocument(document: JsonObject): boolean {
   const normalized = createEmptyCollectiblesDocument();
@@ -215,6 +217,10 @@ export function isCollectibleFeatureUnlocked(profile: MutableNode | undefined): 
 }
 
 export function shouldAwardCollectibleDrop(itemEntry: MutableNode, state: MutableNode): boolean {
+  if (!HOUSE_RENT_COLLECTIBLE_DROPS_ENABLED) {
+    return false;
+  }
+
   const sid = String(itemEntry.sid ?? "").trim();
   const itemSku = String(itemEntry.sku ?? "").trim();
   const contractSku = String(state.contractSku ?? "").trim();

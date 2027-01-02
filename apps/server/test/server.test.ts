@@ -5431,8 +5431,8 @@ describe("Millionaire City server", () => {
     expect(profile?.level).toBe("1");
   });
 
-  archivedAssetTest("awards a pending house collectible when an eligible level-6 house becomes rent-ready", async () => {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mcity-house-collectible-award-"));
+  archivedAssetTest("does not drop collectibles when rent is collected and keeps the owned ones", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mcity-house-collectible-no-drop-"));
     const config = {
       ...getServerConfig(),
       dbPath: path.join(tempDir, "save.sqlite"),
@@ -5483,6 +5483,13 @@ describe("Millionaire City server", () => {
       isSuspended: "0"
     });
     serverApp.repository.setDocument(1, "universe", universe);
+    serverApp.repository.setDocument(1, "collectiblesList", {
+      collectiblesList: [
+        { Objects: [], skus: "gift_001,gift_002:3" },
+        { Rewards: [], skus: "1" },
+        { Pending: [], tupla: "9021:gift_003" }
+      ]
+    });
 
     const loginPayload = await postForm(config.httpPort, {
       uid: config.launcherUserId,
@@ -5548,12 +5555,8 @@ describe("Millionaire City server", () => {
     });
 
     const commands = extractCommands(payload);
-    expect(commands).toHaveLength(2);
+    expect(commands).toHaveLength(1);
     expect(commands[0]._cmd).toBe("update_item");
-    expect(commands[1]._cmd).toBe("update_item");
-    expect(commands[1]._dat.action).toBe("give_collectible");
-    expect(commands[1]._dat.sid).toBe("9020");
-    expect(String(commands[1]._dat.sku)).toMatch(/^gift_/);
 
     const collectiblesData = JSON.stringify({
       _cmdList: [{ _cmd: "get_collectibles_list", _dat: {}, _cnt: 1 }],
@@ -5580,11 +5583,11 @@ describe("Millionaire City server", () => {
     });
 
     const collectiblesList = extractCommands(collectiblesPayload)[0]._dat;
-    const pendingEntry = (collectiblesList.collectiblesList as Array<Record<string, unknown>>).find((entry) =>
-      Array.isArray(entry.Pending)
-    ) as { tupla?: string } | undefined;
-
-    expect(pendingEntry?.tupla).toContain(`9020:${commands[1]._dat.sku}`);
+    expect(collectiblesList.collectiblesList).toMatchObject([
+      { skus: "gift_001,gift_002:3" },
+      { skus: "1" },
+      { tupla: "9021:gift_003" }
+    ]);
   });
 
   test("does not award a house collectible before the level-6 unlock", async () => {
